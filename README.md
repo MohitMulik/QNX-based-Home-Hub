@@ -136,8 +136,8 @@ Each suite can also be run alone with `npm test -w server` or
 | SQLite persistence (devices, rules, events, alerts, readings, audit) | ✅ Implemented and tested |
 | Sensor readings (smoke, CO, temperature, contact, motion) | 🧪 **Simulated** by `SimulatedAdapter`. Every reading, event and alert carries `simulated: true` and shows a **SIM** badge |
 | TCP bridge for external device processes | ✅ Implemented, tested with a Node mock client |
-| QNX Neutrino native process (`native/qnx/hubd_bridge.c`) | 📝 **Written, not compiled or run** (no QNX SDP available) |
-| Deployment on QNX hardware | ❌ Not done |
+| QNX Neutrino native process (`native/qnx/hubd_bridge.c`) | ✅ Compiles with QNX SDP 8.0 (x86_64 and ARM64); the x86_64 build **runs on QNX 8.0 in a VirtualBox VM** and streams to the hub. Its sensors are 🧪 **simulated**, and light commands are acknowledged but not acted on |
+| Deployment on physical QNX hardware | ❌ Not done (virtual machine only) |
 | Physical devices, Zigbee / Thread / Matter | ❌ Not implemented — adapter interface documented |
 | Certified life-safety function | ❌ Never — see the safety note above |
 
@@ -162,7 +162,7 @@ QNX/
 │       ├── realtime/          Socket.IO fan-out
 │       ├── db/                SQLite schema, repositories, seed data
 │       └── config/            environment validation
-├── native/qnx/                QNX Neutrino C prototype (unverified)
+├── native/qnx/                QNX Neutrino C prototype (runs on QNX 8.0 in a VM)
 ├── scripts/                   setup-env.mjs, mock-bridge.mjs
 └── docs/                      ARCHITECTURE.md · API.md · QNX_INTEGRATION.md
 ```

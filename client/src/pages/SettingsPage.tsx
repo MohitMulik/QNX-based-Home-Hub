@@ -128,7 +128,7 @@ export function SettingsPage() {
           </div>
           <div>
             <h3 className="mb-1 font-semibold text-fg">Not implemented / not verified</h3>
-            <p>No physical devices are connected. The native QNX Neutrino prototype in <code className="num text-xs">native/qnx</code> has not been built or run on QNX. The Node.js engine is not hard real-time. This is not a certified life-safety system.</p>
+            <p>No physical devices are connected. The native QNX Neutrino prototype in <code className="num text-xs">native/qnx</code> runs on QNX 8.0 in a virtual machine with simulated sensors, but has not been run on physical QNX hardware. The Node.js engine is not hard real-time. This is not a certified life-safety system.</p>
           </div>
         </div>
       </Card>

@@ -1,14 +1,16 @@
 # QNX Neutrino integration
 
-> **Status — read first.** No QNX Software Development Platform (SDP), QNX
-> target, or physical sensor was available while building this project.
+> **Status — read first.** The native process has been built with QNX SDP 8.0
+> and run on QNX 8.0 in a virtual machine (24 December 2026). No physical QNX
+> board or physical sensor has been used.
 >
 > | Item | Status |
 > |---|---|
 > | Node.js hub, web console, tests | Built and verified on Windows / Node 24 |
 > | TCP bridge protocol (`BridgeAdapter`) | Verified by automated tests and a Node mock client (`scripts/mock-bridge.mjs`) |
-> | `native/qnx/hubd_bridge.c` | **Written, not compiled, not run.** Uses documented QNX APIs; expect to fix details on a real SDP. |
-> | Deployment on QNX hardware | **Not done.** No claim of successful QNX deployment is made. |
+> | `native/qnx/hubd_bridge.c` | **Compiles** without errors or warnings on SDP 8.0 for x86_64 and ARM64. The x86_64 build **runs on QNX 8.0 in VirtualBox** and streams to the hub. The ARM64 build and SDP 7.1 are untested. |
+> | Sensors, siren and light in the native process | **Stubs.** Readings are simulated, the siren is a log message, and light commands are acknowledged but not acted on. |
+> | Deployment on QNX hardware | **Not done.** Virtual machine only; real-time latency has not been measured. |
 > | Zigbee / Thread / physical devices | **Not implemented.** Only the adapter boundary exists. |
 
 ## Why split the system
@@ -53,7 +55,7 @@ Key properties of `hubd_bridge.c`:
    frame declares `"simulated": true`; the hub marks every resulting device,
    event and alert as simulated.
 
-## Building the native prototype (unverified)
+## Building the native prototype (verified on SDP 8.0)
 
 ```bash
 # On a host with QNX SDP 7.1 or 8.0 installed
@@ -81,6 +83,44 @@ On the QNX target:
 
 `make posix` builds the same file with gcc/clang on Linux/macOS for protocol
 testing only (the POSIX fallback is **not** deterministic).
+
+### Running in a QNX virtual machine (verified)
+
+Tested on Windows 11 with VirtualBox 7.2, using the SDP's `mkqnximage` tool.
+Work in an empty folder **outside this repository**: the image contains
+licensed QNX files and your bridge token. In a shell with the SDP environment:
+
+1. Copy `build/hubd_bridge` into the folder and create two files:
+
+   `local/snippets/system_files.custom`
+
+   ```
+   [perms=555] bin/hubd_bridge=<full path to hubd_bridge>
+   ```
+
+   `local/snippets/post_start.custom`
+
+   ```sh
+   export BRIDGE_TOKEN=<token from server/.env>
+   hubd_bridge -h 10.0.2.2 -p 7400 >/data/hubd_bridge.log 2>&1 &
+   ```
+
+2. Build the image, switch the VM to NAT and start it:
+
+   ```bash
+   mkqnximage --force --noprompt --type=vbox --hostname=qnx-hub --ssh-ident=none --build
+   VBoxManage modifyvm qnx-hub --nic1 nat --nictype1 virtio
+   VBoxManage startvm qnx-hub
+   ```
+
+`10.0.2.2` is the host PC as seen through VirtualBox NAT, so the hub can keep
+`BRIDGE_HOST=127.0.0.1` and needs no firewall change.
+
+Observed: `pidin` shows the sampler thread at priority 40 (FIFO) blocked in
+`RECEIVE` and the bridge thread at priority 10 (FIFO). Three devices came online
+in the hub, with a median of 100 ms between readings (largest gap 171 ms over
+about 440 readings). Those gaps were measured on arrival in Node.js, so they
+include network and Windows jitter and are **not** a QNX latency measurement.
 
 ### Trying the boundary without QNX (verified)
 

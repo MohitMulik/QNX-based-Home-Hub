@@ -39,7 +39,7 @@ flowchart TB
     DB[("devices · rules · events · alerts<br/>readings · users · audit_log")]
   end
 
-  QNX["native/qnx/hubd_bridge.c<br/>QNX Neutrino process (prototype, unverified)"]
+  QNX["native/qnx/hubd_bridge.c<br/>QNX Neutrino process (prototype, run in a QNX 8.0 VM)"]
 
   UI --> STORE
   STORE -- "HTTPS JSON commands" --> REST

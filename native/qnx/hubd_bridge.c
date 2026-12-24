@@ -1,9 +1,9 @@
 /*
  * hubd_bridge.c - QNX Neutrino sensor coordinator + hub bridge (PROTOTYPE)
  *
- * STATUS: written against documented QNX Neutrino 7.x/8.x APIs but NOT compiled
- * or run on QNX by this project (no QNX SDP was available). Treat as a design
- * reference, not as verified code. See native/qnx/README.md.
+ * STATUS: compiles with QNX SDP 8.0 (x86_64, aarch64le); the x86_64 build has
+ * been run on QNX 8.0 in a virtual machine. Not run on physical hardware. The
+ * sensors, siren and light are stubs. See native/qnx/README.md.
  *
  * Purpose
  * -------

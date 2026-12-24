@@ -2,7 +2,7 @@
 #
 # Requires the QNX Software Development Platform (SDP) 7.1 or 8.0 with its
 # environment sourced (qnxsdp-env.sh / qnxsdp-env.bat) so that `qcc` is on PATH.
-# NOT verified by this project - no QNX SDP was available during development.
+# Verified with SDP 8.0 on a Windows host (x86_64 and aarch64le); 7.1 is untested.
 #
 #   make                       # x86_64 target (e.g. QNX VM image)
 #   make TARGET=aarch64le      # ARM64 target (e.g. Raspberry Pi 4 BSP)
