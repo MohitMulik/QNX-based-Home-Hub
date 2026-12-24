@@ -48,7 +48,7 @@ export function LoginPage() {
         <div className="relative max-w-md">
           <div className="eyebrow mb-3 text-accent-text">Real-time coordination</div>
           <h1 className="text-4xl leading-tight font-bold tracking-tight text-fg">
-            Deterministic thinking for the <span className="text-accent-text">connected home.</span>
+            Priority-driven control for the <span className="text-accent-text">connected home.</span>
           </h1>
           <p className="mt-4 text-sm leading-relaxed text-fg-2">
             A priority-driven event engine coordinating lighting, climate, safety sensors and security - designed with a QNX-style microkernel architecture in mind.
