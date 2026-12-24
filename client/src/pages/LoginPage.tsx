@@ -57,7 +57,7 @@ export function LoginPage() {
             {[
               ['4', 'priority lanes'],
               ['7', 'device classes'],
-              ['<1 ms', 'typical dispatch*'],
+              ['3', 'user roles'],
             ].map(([v, l]) => (
               <div key={l}>
                 <dt className="num text-xl font-semibold text-accent-text">{v}</dt>
@@ -65,7 +65,7 @@ export function LoginPage() {
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-[10px] text-fg-3">*Measured on the Node.js prototype; not a hard real-time guarantee.</p>
+          <p className="mt-3 text-[10px] text-fg-3">The hub runs on Node.js and gives no hard real-time guarantee.</p>
         </div>
         <div className="relative text-2xs text-fg-3">QNX-inspired design. Not an official QNX or BlackBerry product.</div>
       </div>

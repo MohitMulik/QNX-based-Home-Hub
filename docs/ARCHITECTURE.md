@@ -119,7 +119,7 @@ This gives **ordering guarantees, not timing guarantees**:
 |---|---|---|
 | Scheduling | One event loop thread; cooperative. A slow handler delays everything behind it. | Preemptive, priority-based (`SCHED_FIFO`/`SCHED_RR`, 256 priorities). A higher-priority thread preempts a lower one immediately. |
 | Priority | Logical only — chooses *which* event runs next. | Real — the OS runs the higher-priority **thread** first, including across processes. |
-| Latency | Unbounded in theory: GC pauses, synchronous SQLite writes, I/O callbacks and the host OS all add jitter. Measured averages (shown in the UI) are typically sub-millisecond to tens of ms, but there is no worst-case bound. | Bounded and analysable: kernel timers deliver **pulses** at a chosen priority; message passing uses **priority inheritance** so a server works at its client's priority; mutexes inherit priority to avoid inversion. |
+| Latency | Unbounded in theory: GC pauses, synchronous SQLite writes, I/O callbacks and the host OS all add jitter. In our test runs the average (shown in the UI) was between about 2 and 9 ms, with peaks above 150 ms; there is no worst-case bound. | Bounded and analysable: kernel timers deliver **pulses** at a chosen priority; message passing uses **priority inheritance** so a server works at its client's priority; mutexes inherit priority to avoid inversion. |
 | Failure isolation | One process — a crash takes the whole hub down (mitigated by restart). | Microkernel — drivers and services are separate processes; a faulty driver can be restarted without touching the safety loop. |
 
 **Practical consequence:** the Node.js hub is appropriate for coordination,
