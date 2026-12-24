@@ -35,6 +35,10 @@
  *   make            # see Makefile; uses qcc -Vgcc_ntox86_64 (or ntoaarch64le)
  * Run:
  *   ./hubd_bridge -h 192.168.1.10 -p 7400 -t <BRIDGE_TOKEN>
+ * Demo scenarios (simulated sensors only), from another QNX shell:
+ *   slay -s SIGUSR1 hubd_bridge    # CO leak
+ *   slay -s SIGUSR2 hubd_bridge    # smoke build-up
+ *   slay -s SIGHUP  hubd_bridge    # back to normal
  */
 
 #include <errno.h>
@@ -145,14 +149,24 @@ static int ring_pop(char *out, int timeout_ms) {
 
 static double frand(void) { return (double)rand() / (double)RAND_MAX; }
 
+/* Demo scenario, set from the signal-handling main thread. */
+enum { SCENARIO_NORMAL, SCENARIO_CO, SCENARIO_SMOKE };
+static atomic_int scenario = SCENARIO_NORMAL;
+
 /* Replace with real drivers (e.g. an I2C resource manager under /dev/i2c1). */
 static void read_sensors(void) {
 #if SIMULATED_SENSORS
+    int sc = atomic_load(&scenario);
     for (size_t i = 0; i < NDEV; i++) {
         device_t *d = &devices[i];
         if (!d->metric) continue;
-        double base = strcmp(d->kind, "smoke") == 0 ? 0.4 : 3.0;
-        d->value += (base - d->value) * 0.2 + (frand() - 0.5) * (d->kind[0] == 's' ? 0.1 : 0.8);
+        int smoke = strcmp(d->kind, "smoke") == 0;
+        double target = smoke ? 0.4 : 3.0;
+        double rate = 0.2;
+        /* Rise gradually so the hub shows the CO warning before the critical alert. */
+        if (smoke && sc == SCENARIO_SMOKE) { target = 25.0; rate = 0.02; }
+        if (!smoke && sc == SCENARIO_CO)   { target = 120.0; rate = 0.02; }
+        d->value += (target - d->value) * rate + (frand() - 0.5) * (smoke ? 0.1 : 0.8);
         if (d->value < 0) d->value = 0;
     }
 #else
@@ -167,6 +181,13 @@ static void drive_siren(int on) {
         state = on;
         fprintf(stderr, "[safety] local siren output %s\n", on ? "ON" : "OFF");
     }
+}
+
+/* Replace with a GPIO/PWM write. Only the bridge thread calls this. */
+static int light_on = 0;
+static int light_level = 100;
+static void drive_light(void) {
+    fprintf(stderr, "[light] %s, brightness %d%%\n", light_on ? "ON" : "OFF", light_level);
 }
 
 /* ------------------------------------------------------------------ sampler (high priority) */
@@ -257,7 +278,34 @@ static int send_line(int fd, const char *line) {
     return send(fd, "\n", 1, 0) == 1 ? 0 : -1;
 }
 
-/* Minimal command handling: ack every command; switch the simulated light. */
+/* Apply one hub command. Returns NULL on success or a short error message. The
+ * hub builds these frames with JSON.stringify, so keys have no extra spaces. */
+static const char *apply_command(const char *line) {
+    if (!strstr(line, "\"deviceId\":\"qnx-light-1\"")) return "device takes no commands";
+    const char *p;
+    if (strstr(line, "\"action\":\"setPower\"")) {
+        if (strstr(line, "\"on\":true")) {
+            light_on = 1;
+            if (light_level == 0) light_level = 100;
+        } else if (strstr(line, "\"on\":false")) {
+            light_on = 0;
+        } else {
+            return "bad setPower";
+        }
+    } else if (strstr(line, "\"action\":\"setBrightness\"")) {
+        int level;
+        p = strstr(line, "\"level\":");
+        if (!p || sscanf(p + 8, "%d", &level) != 1 || level < 0 || level > 100) return "bad setBrightness";
+        light_level = level;
+        light_on = level > 0;
+    } else {
+        return "unsupported action";
+    }
+    drive_light();
+    return NULL;
+}
+
+/* Minimal command handling: apply each command, then acknowledge the result. */
 static void handle_inbound(int fd, char *buf) {
     char *line = buf, *nl;
     while ((nl = strchr(line, '\n')) != NULL) {
@@ -266,8 +314,10 @@ static void handle_inbound(int fd, char *buf) {
             char id[80] = {0};
             const char *p = strstr(line, "\"id\":\"");
             if (p) sscanf(p + 6, "%79[^\"]", id);
-            char ack[160];
-            snprintf(ack, sizeof ack, "{\"type\":\"ack\",\"id\":\"%s\",\"ok\":true}", id);
+            const char *err = apply_command(line);
+            char ack[224];
+            if (err) snprintf(ack, sizeof ack, "{\"type\":\"ack\",\"id\":\"%s\",\"ok\":false,\"error\":\"%s\"}", id, err);
+            else     snprintf(ack, sizeof ack, "{\"type\":\"ack\",\"id\":\"%s\",\"ok\":true}", id);
             send_line(fd, ack);
         } else if (strstr(line, "\"unauthorized\"")) {
             fprintf(stderr, "[bridge] hub rejected token\n");
@@ -351,10 +401,25 @@ int main(int argc, char **argv) {
     signal(SIGPIPE, SIG_IGN);
     srand((unsigned)time(NULL));
 
+    /* Block the demo signals before creating threads (they inherit the mask), so
+     * only sigwait() below sees them and no blocking call is interrupted. */
+    sigset_t demo;
+    sigemptyset(&demo);
+    sigaddset(&demo, SIGUSR1);
+    sigaddset(&demo, SIGUSR2);
+    sigaddset(&demo, SIGHUP);
+    pthread_sigmask(SIG_BLOCK, &demo, NULL);
+
     pthread_t sampler, bridge;
     pthread_create(&sampler, NULL, sampler_thread, NULL);
     pthread_create(&bridge, NULL, bridge_thread, NULL);
-    pthread_join(sampler, NULL);
-    pthread_join(bridge, NULL);
-    return 0;
+
+    for (;;) {
+        int sig;
+        if (sigwait(&demo, &sig) != 0) continue;
+        int sc = sig == SIGUSR1 ? SCENARIO_CO : sig == SIGUSR2 ? SCENARIO_SMOKE : SCENARIO_NORMAL;
+        atomic_store(&scenario, sc);
+        fprintf(stderr, "[demo] SIMULATED scenario: %s\n",
+                sc == SCENARIO_CO ? "CO leak" : sc == SCENARIO_SMOKE ? "smoke" : "normal");
+    }
 }

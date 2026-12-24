@@ -9,10 +9,11 @@ been run on physical hardware, and SDP 7.1 is untested. The code targets documen
 | File | Purpose |
 |---|---|
 | `hubd_bridge.c` | Pulse-driven sampler (prio 40) with a local safety interlock + low-priority TCP bridge to the hub |
+| `demo.sh` | Run on QNX: `demo co`, `demo smoke` or `demo normal` triggers a simulated scenario |
 | `Makefile` | `make` (qcc x86_64), `make TARGET=aarch64le`, `make posix` (host build, protocol testing only) |
 
-Sensor reads and the siren output are **stubs**, and light commands are
-acknowledged but not acted on; by default the program emits
+Sensor reads, the siren and the light are **stubs** (state is kept and printed,
+no hardware is driven); by default the program emits
 synthetic values and declares them `"simulated": true` to the hub.
 
 Full design notes, protocol and build/run steps:

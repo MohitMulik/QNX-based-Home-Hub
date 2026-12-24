@@ -9,7 +9,7 @@
 > | Node.js hub, web console, tests | Built and verified on Windows / Node 24 |
 > | TCP bridge protocol (`BridgeAdapter`) | Verified by automated tests and a Node mock client (`scripts/mock-bridge.mjs`) |
 > | `native/qnx/hubd_bridge.c` | **Compiles** without errors or warnings on SDP 8.0 for x86_64 and ARM64. The x86_64 build **runs on QNX 8.0 in VirtualBox** and streams to the hub. The ARM64 build and SDP 7.1 are untested. |
-> | Sensors, siren and light in the native process | **Stubs.** Readings are simulated, the siren is a log message, and light commands are acknowledged but not acted on. |
+> | Sensors, siren and light in the native process | **Stubs.** Readings are simulated. The siren and light keep real state in the process but only print it; no GPIO is driven. |
 > | Deployment on QNX hardware | **Not done.** Virtual machine only; real-time latency has not been measured. |
 > | Zigbee / Thread / physical devices | **Not implemented.** Only the adapter boundary exists. |
 
@@ -90,31 +90,49 @@ Tested on Windows 11 with VirtualBox 7.2, using the SDP's `mkqnximage` tool.
 Work in an empty folder **outside this repository**: the image contains
 licensed QNX files and your bridge token. In a shell with the SDP environment:
 
-1. Copy `build/hubd_bridge` into the folder and create two files:
+1. Copy `build/hubd_bridge` and `demo.sh` into the folder and create two files:
 
    `local/snippets/system_files.custom`
 
    ```
    [perms=555] bin/hubd_bridge=<full path to hubd_bridge>
+   [perms=555] bin/demo=<full path to demo.sh>
+   bin/slay=bin/slay
    ```
 
    `local/snippets/post_start.custom`
 
    ```sh
    export BRIDGE_TOKEN=<token from server/.env>
-   hubd_bridge -h 10.0.2.2 -p 7400 >/data/hubd_bridge.log 2>&1 &
+   hubd_bridge -h 10.0.2.2 -p 7400 >/dev/con1 2>&1 &
    ```
 
 2. Build the image, switch the VM to NAT and start it:
 
    ```bash
-   mkqnximage --force --noprompt --type=vbox --hostname=qnx-hub --ssh-ident=none --build
+   mkqnximage --force --noprompt --type=vbox --hostname=qnx-hub --ssh-ident=none --cpu=1 --build
    VBoxManage modifyvm qnx-hub --nic1 nat --nictype1 virtio
    VBoxManage startvm qnx-hub
    ```
 
 `10.0.2.2` is the host PC as seen through VirtualBox NAT, so the hub can keep
-`BRIDGE_HOST=127.0.0.1` and needs no firewall change.
+`BRIDGE_HOST=127.0.0.1` and needs no firewall change. One virtual CPU is used
+because a two-CPU VM once froze during network start-up on a Windows host with
+Hyper-V active. If a boot stops at "Starting Networking", reset the VM.
+
+#### Demo scenarios
+
+At the `#` prompt on the QNX console:
+
+| Command | Effect |
+|---|---|
+| `demo co` | CO climbs: the hub raises a warning, then escalates it to critical at 70 ppm. The local siren turns on. |
+| `demo smoke` | Smoke climbs past 10 %/m: critical alert, local siren on, and the hub's rule switches on every light, including the QNX one. |
+| `demo normal` | Readings and siren return to normal. Alerts stay open until resolved in the console. |
+
+Every value is still labelled `simulated`. Internally `demo` sends a signal
+(`SIGUSR1`, `SIGUSR2`, `SIGHUP`) that the main thread collects with `sigwait`,
+so the sampler and bridge threads are never interrupted.
 
 Observed: `pidin` shows the sampler thread at priority 40 (FIFO) blocked in
 `RECEIVE` and the bridge thread at priority 10 (FIFO). Three devices came online
