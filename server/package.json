@@ -14,7 +14,7 @@
   "dependencies": {
     "bcryptjs": "2.4.3",
     "cors": "2.8.5",
-    "express": "4.21.2",
+    "express": "4.22.3",
     "express-rate-limit": "7.5.0",
     "helmet": "8.0.0",
     "jsonwebtoken": "9.0.2",
@@ -30,8 +30,8 @@
     "@types/supertest": "6.0.2",
     "socket.io-client": "4.8.1",
     "supertest": "7.1.4",
-    "tsx": "4.19.2",
+    "tsx": "4.23.16",
     "typescript": "5.7.3",
-    "vitest": "3.2.4"
+    "vitest": "3.2.7"
   }
 }
